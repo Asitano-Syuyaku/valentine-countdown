@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2/14 チョコもらえないと終わるカウントダウン</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+  height:100vh;
+  background:#000;
+  color:#fff;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-family:"Courier New",monospace;
+  text-align:center;
+  overflow:hidden;
+  animation: bgPulse 2s infinite alternate;
+}
+
+/* 背景脈動 */
+@keyframes bgPulse{
+  0%{background:#000}
+  100%{background:#200000}
+}
+
+/* 警告バー */
+.warning-bar{
+  position:fixed;
+  left:0;
+  width:100%;
+  background:#aa0000;
+  overflow:hidden;
+  padding:1vh 0;
+  z-index:5;
+}
+.top{top:0}
+.bottom{bottom:0}
+
+.warning-content{
+  display:inline-block;
+  white-space:nowrap;
+  color:#fff;
+  font-size:3.5vw;
+  letter-spacing:2px;
+  animation:scroll 12s linear infinite;
+}
+
+@keyframes scroll{
+  from{transform:translateX(0)}
+  to{transform:translateX(-50%)}
+}
+
+.container{
+  width:100%;
+  padding:6vw;
+  position:relative;
+  z-index:3;
+}
+
+/* タイトル1行固定 */
+.title{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:clamp(18px,5vw,32px);
+  margin-bottom:5vh;
+}
+
+/* カウント */
+#countdown{
+  width:100%;
+  white-space:nowrap;
+  font-weight:bold;
+  font-size:clamp(40px,14vw,110px);
+  line-height:1;
+  text-shadow:0 0 25px red;
+  animation:pulse 0.8s infinite;
+}
+
+@keyframes pulse{
+  0%{transform:scale(1)}
+  50%{transform:scale(1.04)}
+  100%{transform:scale(1)}
+}
+
+.status{
+  margin-top:6vh;
+  font-size:4.5vw;
+  color:#ff4444;
+  letter-spacing:2px;
+}
+
+/* 走査線 */
+.scanlines::after{
+  content:"";
+  position:fixed;
+  left:0;top:0;
+  width:100%;height:100%;
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(255,0,0,0.05),
+    rgba(255,0,0,0.05) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+  pointer-events:none;
+  z-index:2;
+}
+
+/* グリッチ */
+.glitch{
+  animation:glitch 0.2s linear 3;
+}
+@keyframes glitch{
+  0%{transform:translate(0)}
+  25%{transform:translate(-5px,3px)}
+  50%{transform:translate(5px,-3px)}
+  75%{transform:translate(-3px,-2px)}
+  100%{transform:translate(0)}
+}
+</style>
+</head>
+
+<body class="scanlines">
+
+<div class="warning-bar top">
+  <div class="warning-content">
+    ⚠ CHOCOLATE ALERT ⚠ CHOCOLATE ALERT ⚠ CHOCOLATE ALERT ⚠ CHOCOLATE ALERT ⚠ CHOCOLATE ALERT ⚠
+  </div>
+</div>
+
+<div class="warning-bar bottom">
+  <div class="warning-content">
+    ⚠ TIME IS RUNNING OUT ⚠ TIME IS RUNNING OUT ⚠ TIME IS RUNNING OUT ⚠ TIME IS RUNNING OUT ⚠
+  </div>
+</div>
+
+<div class="container">
+  <div class="title">2/14 チョコもらえないと死亡</div>
+  <div id="countdown">00:00:00:00</div>
+  <div class="status">現在：未獲得</div>
+</div>
+
+<script>
+const now=new Date();
+const year=now.getFullYear();
+let target=new Date(year,1,14,23,59,59,999);
+if(now>target){target=new Date(year+1,1,14,23,59,59,999)}
+
+const countdownEl=document.getElementById("countdown");
+
+function update(){
+  const diff=target-new Date();
+
+  if(diff<=0){
+    document.body.style.background="#550000";
+    countdownEl.innerHTML="00:00:00:00";
+    document.querySelector(".status").innerText="結果：終了";
+    return;
+  }
+
+  const d=Math.floor(diff/(1000*60*60*24));
+  const h=Math.floor((diff/(1000*60*60))%24);
+  const m=Math.floor((diff/(1000*60))%60);
+  const s=Math.floor((diff/1000)%60);
+
+  countdownEl.innerHTML=
+    `${String(d).padStart(2,'0')}:`+
+    `${String(h).padStart(2,'0')}:`+
+    `${String(m).padStart(2,'0')}:`+
+    `${String(s).padStart(2,'0')}`;
+
+  // 残り60秒で振動
+  if(diff<=60000 && navigator.vibrate){
+    navigator.vibrate([200,100,200]);
+  }
+
+  // ランダムグリッチ
+  if(Math.random()<0.05){
+    countdownEl.classList.add("glitch");
+    setTimeout(()=>countdownEl.classList.remove("glitch"),200);
+  }
+}
+
+setInterval(update,1000);
+update();
+
+/* サイレン */
+const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+function siren(){
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.type="sawtooth";
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  gain.gain.value=0.05;
+  osc.start();
+  let up=true;
+  setInterval(()=>{
+    osc.frequency.setValueAtTime(up?900:400,audioCtx.currentTime);
+    up=!up;
+  },300);
+}
+
+document.body.addEventListener("click",()=>{
+  audioCtx.resume();
+  siren();
+},{once:true});
+</script>
+
+</body>
+</html>
